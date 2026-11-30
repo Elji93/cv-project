@@ -170,11 +170,22 @@ export const normaliserCandidature = (c: Partial<Candidature>): Candidature => (
   lien: c.lien ?? '', notes: c.notes ?? '',
 });
 
+const listeTextes = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+
 /** Complète une lettre enregistrée par une version plus ancienne */
 export const normaliserLettre = (l: Partial<LettreMotivation>): LettreMotivation => ({
   id: l.id || uid(), nom: l.nom || 'Lettre', cvId: l.cvId ?? '', entreprise: l.entreprise ?? '', poste: l.poste ?? '',
-  destinataire: l.destinataire ?? '', lieuDate: l.lieuDate ?? '', objet: l.objet ?? '', appel: l.appel ?? '',
+  adresse: typeof l.adresse === 'string' ? l.adresse : '', codePostalVille: typeof l.codePostalVille === 'string' ? l.codePostalVille : '',
+  // ancien bloc automatique « Service Recrutement / Entreprise » : l'entreprise passe en premier
+  destinataire: l.entreprise && l.destinataire === `Service Recrutement\n${l.entreprise}` ? `${l.entreprise}\nService Recrutement` : l.destinataire ?? '',
+  lieuDate: l.lieuDate ?? '', objet: l.objet ?? '', appel: l.appel ?? '',
   corps: l.corps ?? '', politesse: l.politesse ?? '',
+  ...(l.contrat && ['emploi', 'stage', 'alternance'].includes(l.contrat) ? { contrat: l.contrat } : {}),
+  spontanee: l.spontanee === true, offre: typeof l.offre === 'string' ? l.offre : '',
+  competencesChoisies: listeTextes(l.competencesChoisies), missionsChoisies: listeTextes(l.missionsChoisies),
+  anciennesEntreprises: listeTextes(l.anciennesEntreprises),
+  ...(l.parties && [l.parties.vous, l.parties.moi, l.parties.nous].every(t => typeof t === 'string')
+    ? { parties: { vous: l.parties.vous, moi: l.parties.moi, nous: l.parties.nous } } : {}),
   dateCreation: l.dateCreation ?? l.dateModification ?? maintenant(), dateModification: l.dateModification ?? maintenant(),
 });
 

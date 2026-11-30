@@ -190,7 +190,7 @@ export async function construireDocumentWord(cv: CV, avecPhoto = true): Promise<
 }
 
 /** En-tête Word (nom, titre, coordonnées, photo) — identique à l'aperçu ; partagé avec la lettre */
-export async function enteteWord(cv: CV, o: { avecPhoto?: boolean; sansNaissance?: boolean; apresMm?: number } = {}): Promise<Paragraph[]> {
+export async function enteteWord(cv: CV, o: { avecPhoto?: boolean } = {}): Promise<Paragraph[]> {
   const { style: s } = cv;
   // coordonnées masquées : absentes du document
   const p = infosVisibles(cv);
@@ -242,12 +242,12 @@ export async function enteteWord(cv: CV, o: { avecPhoto?: boolean; sansNaissance
       children: [T(p.titre, { pt: t, bold: true, color: moderne ? NOIR : couleur })],
     }));
   }
-  const coordonnees = [p.email, p.telephone, p.ville, p.linkedin, p.site, o.sansNaissance ? '' : p.dateNaissance, rqthEnTete(cv) ? texteRqthEntete(cv) : ''].filter(rempli).join('  |  ');
+  const coordonnees = [p.email, p.telephone, p.ville, p.linkedin, p.site, p.dateNaissance, rqthEnTete(cv) ? texteRqthEntete(cv) : ''].filter(rempli).join('  |  ');
   const tContact = S * 0.94;
   paragraphes.push(new Paragraph({
     alignment: alignementEntete,
     // (Moderne : le filet sous l'en-tête est à 3 mm du texte, comme dans l'aperçu)
-    spacing: { before: twipsMm(1.2), after: twipsMm(o.apresMm ?? 3 * s.espacementSections), ...interligne(tContact) },
+    spacing: { before: twipsMm(1.2), after: twipsMm(3 * s.espacementSections), ...interligne(tContact) },
     border: moderne ? { bottom: { style: BorderStyle.SINGLE, size: 16, color: couleur, space: 8 } } : barreRh,
     children: [T(coordonnees, { pt: tContact })],
   }));

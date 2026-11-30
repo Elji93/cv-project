@@ -70,13 +70,14 @@ describe('lettre de motivation', () => {
     expect(nomFichierLettre(c, l)).toBe(`Lettre_${p.prenom}_${p.nom}_Societe_Generale_and_Co`);
   });
 
-  it('export Word : en-tête du CV, police du CV, texte justifié', async () => {
+  it('export Word : coordonnées sans titre de CV, police du CV, texte justifié', async () => {
     const c = cv();
     const l = lettreVierge(c, { entreprise: 'KPMG', poste: 'Auditeur junior' });
     l.corps = 'Premier paragraphe.\n\nDeuxième paragraphe.';
     const zip = await JSZip.loadAsync(await Packer.toBuffer(await construireLettreWord(c, l)));
     const doc = await zip.file('word/document.xml')!.async('string');
-    expect(doc).toContain(c.donnees.infosPerso.titre.replace(/&/g, '&amp;'));
+    expect(doc).toContain(`${c.donnees.infosPerso.nom.toUpperCase()} ${c.donnees.infosPerso.prenom}`);
+    expect(doc).not.toContain(c.donnees.infosPerso.titre.replace(/&/g, '&amp;'));
     expect(doc).toContain('Deuxième paragraphe.');
     expect(doc).toContain('Candidature au poste d’Auditeur junior');
     expect(doc).toContain('w:val="both"'); // justifié

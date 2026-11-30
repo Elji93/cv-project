@@ -2,9 +2,11 @@
 //  Lettre de motivation : création, brouillon guidé, lieu et date, nom de fichier
 //  et petites vérifications avant l'envoi.
 // ============================================================================
-import type { Candidature, CV, LettreMotivation, StatutCandidature } from '../types';
-import { affichees, maintenant, nomComplet, uid } from './cv';
-import { phraseRqthLettre, rqthDansLettre } from './rqth';
+import type { Candidature, ContratLettre, CV, LettreMotivation, PartiesLettre, StatutCandidature } from '../types';
+import { infosVisibles, maintenant, nomComplet, uid } from './cv';
+import { contratLettre, elision } from './brouillon';
+
+export { brouillonLettre } from './brouillon';
 
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const MOIS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -16,46 +18,96 @@ export function aujourdhui(d = new Date()): string {
 }
 
 /** « Paris, le 18 novembre 2026 » / « Paris, 18 November 2026 » */
-export function lieuDateAuto(cv: CV, d = new Date()): string {
-  const ville = cv.donnees.infosPerso.ville.split(/[,(]/)[0].replace(/^\d{5}\s*/, '').trim();
+export function lieuDateAuto(cv: CV, d = new Date(), codePostalVille = ''): string {
+  const ville = (codePostalVille.trim() || infosVisibles(cv).ville).split(/[,(]/)[0].replace(/^\d{5}\s*/, '').trim();
   if (cv.langue === 'en') return `${ville ? ville + ', ' : ''}${d.getDate()} ${MOIS_EN[d.getMonth()]} ${d.getFullYear()}`;
   const jour = d.getDate() === 1 ? '1er' : String(d.getDate());
   return `${ville ? ville + ', ' : ''}le ${jour} ${MOIS_FR[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 /** Lieu et date affichés : ceux saisis, sinon ville du CV + date du jour */
-export const lieuDate = (cv: CV, l: LettreMotivation) => l.lieuDate.trim() || lieuDateAuto(cv);
+export const lieuDate = (cv: CV, l: LettreMotivation) => l.lieuDate.trim() || lieuDateAuto(cv, new Date(), l.codePostalVille);
+
+/** Bloc en haut à gauche : NOM Prénom, adresse, code postal et ville, téléphone, email (sans ce qui est masqué) */
+export function lignesExpediteur(cv: CV, l: Pick<LettreMotivation, 'adresse' | 'codePostalVille'>): string[] {
+  const p = infosVisibles(cv);
+  return [[p.nom.trim().toUpperCase(), p.prenom.trim()].filter(Boolean).join(' '), l.adresse, l.codePostalVille.trim() || p.ville, p.telephone, p.email]
+    .map(x => x.trim()).filter(Boolean);
+}
+
+/** Destinataire par défaut : l'entreprise, puis le service */
+export const destinataireAuto = (entreprise: string) => (entreprise.trim() ? `${entreprise.trim()}\nService Recrutement` : '');
+
+/** Adresse déjà saisie dans une autre lettre de la même personne (jamais celle d'une autre personne) */
+export function adresseConnue(cv: CV, lettres: LettreMotivation[], cvs: CV[]): Pick<LettreMotivation, 'adresse' | 'codePostalVille'> {
+  const nom = normal(nomComplet(cv));
+  const l = nom ? lettres.find(x => (x.adresse || x.codePostalVille) && cvs.some(c => c.id === x.cvId && normal(nomComplet(c)) === nom)) : undefined;
+  return { adresse: l?.adresse ?? '', codePostalVille: l?.codePostalVille ?? '' };
+}
 
 /** Formules par défaut selon la langue du CV */
 export const formules = (langue: CV['langue']) => langue === 'en'
   ? { appel: 'Dear Hiring Manager,', politesse: 'Thank you for considering my application. I look forward to the opportunity to discuss it with you.\n\nYours sincerely,' }
   : { appel: 'Madame, Monsieur,', politesse: 'Je vous prie d’agréer, Madame, Monsieur, l’expression de mes salutations distinguées.' };
 
-/** Objet par défaut : « Candidature au poste de … » */
-export function objetAuto(cv: CV, poste: string): string {
+/** Contrats proposés */
+export const CONTRATS: { id: ContratLettre; libelle: string }[] = [
+  { id: 'emploi', libelle: 'Emploi (CDI, CDD…)' },
+  { id: 'stage', libelle: 'Stage' },
+  { id: 'alternance', libelle: 'Alternance' },
+];
+
+/** Objet par défaut : « Candidature au poste de … », « Candidature spontanée en alternance : … » */
+export function objetAuto(cv: CV, poste: string, o: { contrat?: ContratLettre; spontanee?: boolean } = {}): string {
   const p = poste.trim() || cv.donnees.infosPerso.titre.trim();
-  if (cv.langue === 'en') return p ? `Application for the ${p} position` : 'Application';
-  if (!p) return 'Candidature spontanée';
-  // « de Analyste » -> « d’Analyste »
-  return /^[aeiouyhàâéèêîïôû]/i.test(p) ? `Candidature au poste d’${p}` : `Candidature au poste de ${p}`;
+  // « Stagiaire RH », « Analyste en alternance » : l'intitulé dit déjà le contrat
+  const contrat = /\b(stage|stagiaire|alternan|apprenti|intern\b|internship|work-study)/i.test(p) ? 'emploi' : o.contrat ?? 'emploi';
+  const suite = p ? ` : ${p}` : '';
+  if (cv.langue === 'en') {
+    const quoi = contrat === 'stage' ? ' for an internship' : contrat === 'alternance' ? ' for a work-study position' : '';
+    if (o.spontanee || quoi) return `${o.spontanee ? 'Speculative application' : 'Application'}${quoi}${p ? `: ${p}` : ''}`;
+    return p ? `Application for the ${p} position` : 'Application';
+  }
+  const quoi = contrat === 'stage' ? ' pour un stage' : contrat === 'alternance' ? ' en alternance' : '';
+  if (o.spontanee || quoi) return `Candidature${o.spontanee ? ' spontanée' : ''}${quoi}${suite}`;
+  return p ? `Candidature au ${elision('poste de', p)}` : 'Candidature spontanée';
+}
+
+/** Objet automatique de cette lettre */
+export const objetDeLettre = (cv: CV, l: Pick<LettreMotivation, 'poste' | 'contrat' | 'spontanee'>) =>
+  objetAuto(cv, l.poste, { contrat: contratLettre(cv, l), spontanee: l.spontanee });
+
+/** Modifie la lettre ; l'objet suit s'il n'a pas été personnalisé (lettres plus anciennes comprises) */
+export function modifierAvecObjet(cv: CV, l: LettreMotivation, modif: (l: LettreMotivation) => void) {
+  const auto = l.objet === objetDeLettre(cv, l) || l.objet === objetAuto(cv, l.poste);
+  modif(l);
+  if (auto) l.objet = objetDeLettre(cv, l);
 }
 
 /** Nouvelle lettre, reliée à un CV */
-export function lettreVierge(cv: CV, o: { entreprise?: string; poste?: string } = {}): LettreMotivation {
+export function lettreVierge(cv: CV, o: { entreprise?: string; poste?: string; offre?: string; adresse?: string; codePostalVille?: string } = {}): LettreMotivation {
   const entreprise = o.entreprise?.trim() ?? '';
   const poste = o.poste?.trim() ?? '';
   const f = formules(cv.langue);
+  const contrat = contratLettre(cv, {});
   return {
     id: uid(),
     nom: entreprise ? `Lettre — ${entreprise}` : 'Nouvelle lettre',
     cvId: cv.id,
     entreprise, poste,
-    destinataire: entreprise ? `Service Recrutement\n${entreprise}` : '',
+    adresse: o.adresse ?? '', codePostalVille: o.codePostalVille ?? '',
+    destinataire: destinataireAuto(entreprise),
     lieuDate: '',
-    objet: objetAuto(cv, poste),
+    objet: objetAuto(cv, poste, { contrat }),
     appel: f.appel,
     corps: '',
     politesse: f.politesse,
+    contrat,
+    spontanee: false,
+    offre: o.offre?.trim() ?? '',
+    competencesChoisies: [],
+    missionsChoisies: [],
+    anciennesEntreprises: [],
     dateCreation: maintenant(),
     dateModification: maintenant(),
   };
@@ -64,51 +116,84 @@ export function lettreVierge(cv: CV, o: { entreprise?: string; poste?: string } 
 /** Marque des passages à compléter dans le brouillon */
 export const A_COMPLETER = /\[[^\]\n]{2,}\]/g;
 
-/**
- * Brouillon en 3 temps (Vous / Moi / Nous), prérempli avec le CV.
- * Les passages entre crochets sont à remplacer avant l'envoi.
- */
-export function brouillonLettre(cv: CV, l: Pick<LettreMotivation, 'entreprise' | 'poste'>): string {
-  const d = cv.donnees;
-  const ent = l.entreprise.trim() || '[nom de l’entreprise]';
-  const poste = l.poste.trim() || d.infosPerso.titre.trim() || '[intitulé du poste]';
-  const exp = affichees(d.experiences)[0];
-  const form = affichees(d.formations)[0];
-  const outils = affichees(d.competences).flatMap(g => g.elements).slice(0, 3).join(', ');
-  if (cv.langue === 'en') {
-    return [
-      `I am writing to apply for the ${poste} position at ${ent}. [What attracts you to ${ent}: a recent deal, its sector, its values, its growth.]`,
-      `${form ? `Currently ${form.diplome}${form.etablissement ? ` student at ${form.etablissement}` : ''}, ` : ''}${exp ? `I gained hands-on experience as ${exp.poste}${exp.entreprise ? ` at ${exp.entreprise}` : ''}, where I [main achievement with a figure].` : '[Your most relevant experience, with a figure.]'}${outils ? ` I am proficient in ${outils}.` : ''} [Link this to one or two requirements of the job offer.]`,
-      ...(rqthDansLettre(cv) ? [phraseRqthLettre(cv)] : []),
-      `Joining ${ent} would allow me to [what you will bring to the team]. ${d.rythmeAlternance ? `My work-study schedule: ${d.rythmeAlternance}. ` : ''}I would welcome the opportunity to discuss my application in an interview.`,
-    ].join('\n\n');
-  }
-  return [
-    `Votre annonce pour le poste de ${poste} a retenu toute mon attention. [Ce qui vous attire chez ${ent} : une opération récente, son secteur, ses valeurs, sa croissance.]`,
-    `${form ? `Actuellement en ${form.diplome}${form.etablissement ? ` à ${form.etablissement}` : ''}, ` : ''}${exp ? `j’ai acquis une première expérience ${elision('en tant que', exp.poste)}${exp.entreprise ? ` chez ${exp.entreprise}` : ''}, où j’ai [réalisation principale, avec un chiffre].` : '[Votre expérience la plus proche du poste, avec un chiffre.]'}${outils ? ` Je maîtrise notamment ${outils}.` : ''} [Reliez ces compétences à une ou deux exigences de l’offre.]`,
-    ...(rqthDansLettre(cv) ? [phraseRqthLettre(cv)] : []),
-    `Rejoindre ${ent} me permettrait de [ce que vous apporterez à l’équipe]. ${d.rythmeAlternance ? `Mon rythme d’alternance : ${d.rythmeAlternance}. ` : ''}Je me tiens à votre disposition pour vous exposer plus en détail ma motivation lors d’un entretien.`,
-  ].join('\n\n');
-}
-
-/** « que » + voyelle -> « qu’ », « de » + voyelle -> « d’ » */
-function elision(avant: string, mot: string): string {
-  if (/^[aeiouyhàâéèêîïôû]/i.test(mot) && /(que|de)$/.test(avant)) return `${avant.slice(0, -1)}’${mot}`;
-  return `${avant} ${mot}`;
-}
-
 /** Paragraphes du corps (séparés par une ligne vide) */
 export const paragraphes = (corps: string) => corps.replace(/\r/g, '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+
+// ---------------------------------------------------------------------------
+//  Écriture guidée : 3 parties (Vous / Moi / Nous) réunies dans le corps.
+//  Le corps reste la référence (feuille, PDF, Word, vérifications).
+// ---------------------------------------------------------------------------
+/** 1er paragraphe = Vous, dernier = Nous, le reste = Moi (2 paragraphes : Vous et Moi) */
+export function partiesDepuisCorps(corps: string): PartiesLettre {
+  const p = paragraphes(corps);
+  if (p.length <= 2) return { vous: p[0] ?? '', moi: p[1] ?? '', nous: '' };
+  return { vous: p[0], moi: p.slice(1, -1).join('\n\n'), nous: p[p.length - 1] };
+}
+export const corpsDepuisParties = (p: PartiesLettre) => [p.vous, p.moi, p.nous].flatMap(paragraphes).join('\n\n');
+
+/** Remplace tout le corps, dans les deux modes d'écriture */
+export function definirCorps(l: LettreMotivation, corps: string) {
+  l.corps = corps;
+  if (l.parties) l.parties = partiesDepuisCorps(corps);
+}
+/** Modifie une des 3 parties */
+export function definirPartie(l: LettreMotivation, cle: keyof PartiesLettre, texte: string) {
+  l.parties = { ...(l.parties ?? partiesDepuisCorps(l.corps)), [cle]: texte };
+  l.corps = corpsDepuisParties(l.parties);
+}
+/** Passe de l'écriture guidée au texte libre, et inversement : le texte est gardé */
+export function changerMode(l: LettreMotivation, guidee: boolean) {
+  if (guidee) l.parties ??= partiesDepuisCorps(l.corps);
+  else delete l.parties;
+}
+/** Ajoute un paragraphe : à la fin de « Moi », ou avant le dernier paragraphe en texte libre */
+export function ajouterParagraphe(l: LettreMotivation, texte: string) {
+  if (!texte.trim() || paragraphes(l.corps).includes(texte.trim())) return;
+  if (l.parties) definirPartie(l, 'moi', [l.parties.moi.trim(), texte.trim()].filter(Boolean).join('\n\n'));
+  else l.corps = insererAvantDernier(l.corps, texte.trim());
+}
+
+// ---------------------------------------------------------------------------
+//  Copie d'une lettre pour une autre entreprise
+// ---------------------------------------------------------------------------
+/** Copie : le destinataire, la date et l'offre (propres à l'ancienne entreprise) repartent à zéro */
+export function copierLettre(l: LettreMotivation, entreprise: string): LettreMotivation {
+  const ent = entreprise.trim();
+  const anciennes = [...l.anciennesEntreprises, l.entreprise.trim()].filter((x, i, t) => x && t.findIndex(y => normal(y) === normal(x)) === i);
+  return {
+    ...structuredClone(l),
+    id: uid(),
+    nom: ent ? `Lettre — ${ent}` : 'Nouvelle lettre',
+    entreprise: ent,
+    destinataire: destinataireAuto(ent),
+    lieuDate: '', offre: '',
+    anciennesEntreprises: anciennes,
+    dateCreation: maintenant(), dateModification: maintenant(),
+  };
+}
+
+const motif = (nom: string) => new RegExp(`(?<![\\p{L}\\p{N}])${normal(nom).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu');
+/** Le texte cite-t-il ce nom, en mots entiers ? (« EY » n'est pas dans « Meyer ») */
+export const citeNom = (texte: string, nom: string) => !!nom.trim() && motif(nom).test(normal(texte));
+
+const texteLettre = (l: LettreMotivation) => [l.destinataire, l.objet, l.appel, l.corps, l.politesse].join('\n');
+
+/** Anciennes entreprises encore citées dans une copie (« BNP » dans « BNP Paribas », la nouvelle, ne compte pas) */
+export function entreprisesOubliees(l: LettreMotivation): string[] {
+  const actuelle = l.entreprise.trim();
+  const texte = actuelle ? normal(texteLettre(l)).replace(motif(actuelle), ' ') : texteLettre(l);
+  return l.anciennesEntreprises.filter(a => normal(a) !== normal(actuelle) && citeNom(texte, a));
+}
 
 /** Points à vérifier avant d'envoyer la lettre */
 export function verifierLettre(cv: CV, l: LettreMotivation): string[] {
   const alertes: string[] = [];
-  const texte = [l.destinataire, l.objet, l.appel, l.corps, l.politesse].join('\n');
+  const texte = texteLettre(l);
   const trous = texte.match(A_COMPLETER) ?? [];
   if (trous.length) alertes.push(`${trous.length} passage(s) entre crochets à compléter, ex. ${trous[0]}`);
   if (!l.corps.trim()) alertes.push('Le corps de la lettre est vide.');
   if (!nomComplet(cv)) alertes.push('Votre nom est vide dans le CV relié.');
-  if (l.entreprise.trim() && !normal(texte).includes(normal(l.entreprise))) alertes.push(`Le nom de l’entreprise « ${l.entreprise} » n’apparaît nulle part dans la lettre.`);
+  if (l.entreprise.trim() && !citeNom(texte, l.entreprise)) alertes.push(`Le nom de l’entreprise « ${l.entreprise} » n’apparaît nulle part dans la lettre.`);
   const mots = l.corps.split(/\s+/).filter(Boolean).length;
   if (mots > 0 && mots < 120) alertes.push(`Lettre courte (${mots} mots) : visez 200 à 350 mots.`);
   if (mots > 400) alertes.push(`Lettre longue (${mots} mots) : visez 200 à 350 mots pour tenir sur une page.`);
@@ -187,7 +272,10 @@ export function filtrerCandidatures(liste: Candidature[], statuts: StatutCandida
 /** Insère la phrase RQTH avant le dernier paragraphe (demande d'entretien), ou à la fin */
 export function ajouterPhraseRqth(corps: string, phrase: string): string {
   const p = paragraphes(corps);
-  if (p.some(x => /RQTH/i.test(x))) return corps;
-  if (p.length < 2) return [...p, phrase].join('\n\n');
-  return [...p.slice(0, -1), phrase, p[p.length - 1]].join('\n\n');
+  return p.some(x => /RQTH/i.test(x)) ? corps : insererAvantDernier(corps, phrase);
+}
+
+function insererAvantDernier(corps: string, texte: string): string {
+  const p = paragraphes(corps);
+  return (p.length < 2 ? [...p, texte] : [...p.slice(0, -1), texte, p[p.length - 1]]).join('\n\n');
 }

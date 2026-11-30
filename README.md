@@ -85,14 +85,20 @@ Une carte dans l'analyseur et dans l'onglet Certifications de l'éditeur :
 - **Pour enrichir** : complétez [`src/data/certifications.ts`](src/data/certifications.ts) (finance, RH, informatique) ou [`src/data/parcoursSecteurs.ts`](src/data/parcoursSecteurs.ts) (autres secteurs), où chaque certification a un nom, un organisme, un niveau, une note et ses façons de l'écrire (`termes`).
 
 ### Lettre de motivation
-- Reprend l'en-tête (nom, titre, coordonnées), la police, la couleur et le modèle du CV relié.
+- Reprend le nom, le téléphone, l'email (sauf s'ils sont masqués) et la police du CV relié. L'adresse postale se saisit dans la lettre et n'apparaît jamais sur le CV ; elle est reprise dans les nouvelles lettres de la même personne.
 - Mise en page française :
-  - destinataire en haut à droite ;
-  - lieu et date automatiques (« Paris, le 18 novembre 2026 ») ;
+  - en haut à gauche : NOM Prénom, adresse, code postal et ville, téléphone, email ;
+  - à droite : entreprise, destinataire ou service, adresse ;
+  - en dessous, au même alignement : lieu et date automatiques (« Paris, le 18 novembre 2026 ») ;
   - objet ;
-  - formules d'appel et de politesse.
+  - formules d'appel et de politesse ; après l'objet, les paragraphes sont justifiés (aperçu, PDF et Word), sans coupure de mots.
   - Tout passe en anglais si le CV est en anglais.
-- **Préremplir un brouillon** : un plan vous / moi / nous, rempli avec le CV. Les passages entre [crochets] sont signalés tant qu'ils ne sont pas remplacés.
+- **Importer une lettre** (PDF avec du texte, Word .docx, LibreOffice .odt, texte .txt ou collé ; Google Docs : télécharger en .docx) : adresse, destinataire, objet, formules et paragraphes sont reconnus, puis vérifiés avant de créer une **nouvelle** lettre. Un avertissement s'affiche si la lettre n'est pas au nom du CV relié ; ce qui n'est pas reconnu est listé. La date redevient automatique. Le fichier est lu dans le navigateur.
+- **Situation** : emploi, stage ou alternance, avec ou sans annonce (candidature spontanée). L'objet et le brouillon s'adaptent ; un objet personnalisé n'est jamais modifié. Sans choix, une lettre existante est en alternance si le CV indique un rythme, sinon en emploi.
+- **Préremplir un brouillon** : un plan vous / moi / nous, rempli avec ce qui est visible sur le CV, sans rien inventer et en phrases neutres. Une formation n'est dite « en cours » que si ses dates le confirment. Une mission qui commence par un verbe au passé (« Audité… ») devient une phrase ; les autres restent entre crochets, à reformuler. Les passages entre [crochets] sont signalés tant qu'ils ne sont pas remplacés.
+- **Adapter la lettre à l'offre** : offre collée ou reprise de l'analyseur ATS (et transmise quand on crée la lettre depuis l'analyseur), enregistrée avec la lettre. Le panneau montre les mots-clés communs avec le CV (cochés s'ils sont déjà dans la lettre) et ceux qui manquent au CV. Les compétences et missions à citer sont triées selon l'offre ; elles servent au brouillon ou s'ajoutent à une lettre déjà écrite. Tout se fait dans le navigateur, sans IA.
+- **Écriture guidée** : trois zones Vous / Moi / Nous avec des questions et des exemples de phrases ([`src/data/lettreGuidee.ts`](src/data/lettreGuidee.ts)). On passe à tout moment du texte libre à l'écriture guidée sans perdre de texte.
+- **Dupliquer pour une autre entreprise** : le texte est copié ; le destinataire, la date et l'offre repartent à zéro. Un rappel s'affiche si le nom d'une ancienne entreprise est resté dans la lettre.
 - Vérifications avant l'envoi : entreprise citée, longueur de 200 à 350 mots, une page.
 - Export PDF et Word.
 
@@ -170,9 +176,12 @@ src/
     ats/            normalisation, extraction des mots-clés, scoring APEC, conseils, prompt IA,
                     recommandations de certifications
     import/         lecture PDF (pdf.js), Word (mammoth) et LibreOffice .odt, découpage en sections, classement
+                    lettres : lireLettre.ts (fichier → lignes), analyserLettre.ts (lignes → lettre)
     tableur/        tableau à remplir : écriture .xlsx, lecture .xlsx / .ods, correspondance avec le CV
     export/         PDF, Word (CV et lettre), JSON, noms de fichiers
     lettre.ts       lettre de motivation et suivi des candidatures
+    brouillon.ts    brouillon de la lettre selon le CV et la situation
+    lettreOffre.ts  mots-clés communs et éléments du CV à citer
   components/       commun · feuille (A4) · editeur · style · gestionCV · import ·
                     analyseur · lettre · export
   pages/            PageEditeur, PageAnalyseur, PageLettre, PageCandidatures
@@ -202,7 +211,7 @@ npm test
   - intitulés équivalents (« Sales representative » = « Commercial terrain ») ;
   - carte « Booster » (`booster`) : liste déroulante à choix multiples, sans doublon de certification ;
   - aucun terme en double ni ambigu, CV finance et informatique non reclassés, « œ » lu comme « oe ».
-- **Le reste** : données et migrations (`etape1`), modèles (`etape2`), export Word (`etape4`), lettre et suivi (`etape6`), raccourcis clavier (`etape7`).
+- **Le reste** : données et migrations (`etape1`), modèles (`etape2`), export Word (`etape4`), lettre et suivi (`etape6`, `lettre`, `importLettre`), raccourcis clavier (`etape7`).
 
 ## Données
 - **Enregistrement** : tout est enregistré dans le `localStorage` (clé `cvstudio.v3`), 500 ms après la dernière modification et à la fermeture de la page.

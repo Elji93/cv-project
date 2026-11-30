@@ -1,12 +1,12 @@
 // ============================================================================
-//  La lettre de motivation sur une feuille A4 : même en-tête, même police
-//  et même couleur que le CV relié.
+//  La lettre de motivation sur une feuille A4, présentation française : coordonnées
+//  à gauche, entreprise puis lieu et date à droite, texte justifié. Police du CV relié.
 // ============================================================================
 import { forwardRef } from 'react';
 import type { CV, LettreMotivation } from '../../types';
 import { nomComplet } from '../../lib/cv';
-import { lieuDate, paragraphes } from '../../lib/lettre';
-import { EnteteCv, variablesFeuille } from '../feuille/EnteteCv';
+import { lieuDate, lignesExpediteur, paragraphes } from '../../lib/lettre';
+import { variablesFeuille } from '../feuille/EnteteCv';
 import '../feuille/feuille.css';
 import './lettre.css';
 
@@ -16,7 +16,7 @@ export const FeuilleLettre = forwardRef<HTMLDivElement, { cv: CV; lettre: Lettre
   const corps = paragraphes(l.corps);
   return (
     <div ref={ref} className={`cv-page lettre-page tpl-${cv.templateId}`} style={variablesFeuille(cv)} lang={cv.langue}>
-      <EnteteCv cv={cv} sansPhoto sansNaissance />
+      <div className="lt-exp">{lignesExpediteur(cv, l).map((x, i) => <div key={i}>{x}</div>)}</div>
       {lignes(l.destinataire).length > 0 && (
         <div className="lt-dest">{lignes(l.destinataire).map((x, i) => <div key={i}>{x}</div>)}</div>
       )}

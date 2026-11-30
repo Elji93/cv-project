@@ -1,14 +1,15 @@
 /* ==========================================================================
-   Lettre de motivation A4 : reprend les variables et l'en-tête du CV
-   (couleur, police, modèle), avec un texte un peu plus aéré.
+   Lettre de motivation A4 (présentation française) : coordonnées en haut à gauche,
+   entreprise puis lieu et date à droite, alignés entre eux, texte justifié.
    Les mêmes valeurs sont reprises dans l'export Word (exportLettreWord.ts).
    ========================================================================== */
-.lettre-page { font-size: max(var(--cv-size), 10.5pt); line-height: 1.38; padding: 16mm 20mm; }
-.lettre-page .cv-header { margin-bottom: 9mm; font-size: var(--cv-size); line-height: var(--cv-lh); }
-/* Destinataire en haut à droite (usage français) */
-.lt-dest { margin: 0 0 6mm auto; width: 75mm; }
-.lettre-page .lt-date { text-align: right; margin: 0 0 7mm; }
+.lettre-page { font-size: max(var(--cv-size), 10.5pt); line-height: 1.38; padding: 16mm 20mm; text-align: left; overflow-wrap: break-word; }
+.lettre-page .lt-exp { max-width: 95mm; margin: 0 0 8mm; }
+/* Destinataire, lieu et date : même alignement à gauche, dans la partie droite */
+.lettre-page .lt-dest { margin: 0 0 8mm 100mm; }
+.lettre-page .lt-date { margin: 0 0 9mm 100mm; }
 .lettre-page .lt-objet { margin: 0 0 6mm; }
-.lettre-page .lt-corps p { margin: 0 0 3.2mm; text-align: justify; hyphens: auto; }
+/* Pas de coupure de mots (« docu-ment ») : même rendu que Word */
+.lettre-page .lt-corps p { margin: 0 0 3.2mm; text-align: justify; hyphens: manual; }
 .lt-vide { color: #aab0ba; font-style: italic; }
-.lettre-page .lt-signature { margin: 9mm 0 0 auto; width: 75mm; font-weight: 700; }
+.lettre-page .lt-signature { margin: 9mm 0 0 100mm; font-weight: 700; }

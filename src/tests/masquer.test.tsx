@@ -7,6 +7,8 @@ import JSZip from 'jszip';
 import { cvExemple } from '../data/cvExemple';
 import { Feuille } from '../components/feuille/Feuille';
 import { EnteteCv } from '../components/feuille/EnteteCv';
+import { FeuilleLettre } from '../components/lettre/FeuilleLettre';
+import { lettreVierge } from '../lib/lettre';
 import { construireDocumentWord } from '../lib/export/exportWord';
 import { analyserCv, texteBrutCv } from '../lib/ats/scoring';
 import { estMasque, infosVisibles } from '../lib/cv';
@@ -37,7 +39,7 @@ describe('coordonnées masquées', () => {
 
   it('n’apparaissent ni sur la feuille (PDF) ni dans l’en-tête de la lettre, même en mode édition', () => {
     const cv = cvMasque();
-    for (const html of [renderToStaticMarkup(<Feuille cv={cv} />), renderToStaticMarkup(<EnteteCv cv={cv} sansPhoto sansNaissance />)]) {
+    for (const html of [renderToStaticMarkup(<Feuille cv={cv} />), renderToStaticMarkup(<FeuilleLettre cv={cv} lettre={lettreVierge(cv)} />)]) {
       expect(html).not.toContain('11 22 33 44');
       expect(html).not.toContain('github.com/camille-exemple');
       expect(html).toContain(cv.donnees.infosPerso.email);

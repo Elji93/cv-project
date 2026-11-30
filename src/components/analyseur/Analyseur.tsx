@@ -19,13 +19,11 @@ import { FeuilleSurlignee } from './FeuilleSurlignee';
 import { MesEquivalences } from './MesEquivalences';
 import { BoosterCandidature } from '../commun/BoosterCandidature';
 import { saisirTexte } from '../../store/dialogues';
-import { candidatureVide, lettreVierge } from '../../lib/lettre';
+import { adresseConnue, candidatureVide, lettreVierge } from '../../lib/lettre';
 import { MesureCachee } from '../commun/MesureCachee';
 import { ZoneOffre } from './ZoneOffre';
+import { CLE_INTITULE, CLE_OFFRE, lireLocal as lire } from '../../lib/offreAnalyseur';
 
-const CLE_OFFRE = 'cvstudio.v3.offre';
-const CLE_INTITULE = 'cvstudio.v3.intituleOffre';
-const lire = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
 
 export function Analyseur() {
   const cvs = useAppStore(e => e.cvs);
@@ -81,8 +79,8 @@ export function Analyseur() {
     const entreprise = await saisirTexte({ titre: 'Entreprise', message: `Candidature « ${r.intitule || cv.donnees.infosPerso.titre} » avec le CV « ${cv.nom} » (score ${r.total}/100).`, valeur: '', libelleOk: 'Enregistrer' });
     if (entreprise === null) return;
     const poste = r.intitule || cv.donnees.infosPerso.titre;
-    const { ajouterCandidature, ajouterLettre } = useAppStore.getState();
-    const lettre = avecLettre ? lettreVierge(cv, { entreprise, poste }) : null;
+    const { ajouterCandidature, ajouterLettre, lettres } = useAppStore.getState();
+    const lettre = avecLettre ? lettreVierge(cv, { entreprise, poste, offre: offreAnalysee, ...adresseConnue(cv, lettres, cvs) }) : null;
     if (lettre) ajouterLettre(lettre);
     ajouterCandidature(candidatureVide({ entreprise: entreprise.trim(), poste, cvId: cv.id, lettreId: lettre?.id ?? null, scoreAts: r.total }));
     naviguer(lettre ? `/lettre/${lettre.id}` : '/candidatures');

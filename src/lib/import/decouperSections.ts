@@ -121,8 +121,8 @@ export function extraireDates(ligne: string): { periode: Periode; reste: string 
 // ---------------------------------------------------------------------------
 //  Coordonnées
 // ---------------------------------------------------------------------------
-const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
-const TELEPHONE = /(?:\+\d{1,3}[\s.-]?)?\(?0?\d(?:[\s.-]?\d{2}){4}\b|\+\d[\d\s.-]{8,}\d/;
+export const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
+export const TELEPHONE = /(?:\+\d{1,3}[\s.-]?)?\(?0?\d(?:[\s.-]?\d{2}){4}\b|\+\d[\d\s.-]{8,}\d/;
 const LINKEDIN = /(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/[^\s|,;]+/i;
 const SITE = /(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+\.(?:com|fr|io|net|org|dev|me|eu|be|ch)(?:\/[^\s|,;]*)?/i;
 /** « Née le 12/03/2003 », « Date de naissance : 12 mars 2003 », « 22 ans », « Born 12/03/2003 » */

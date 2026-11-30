@@ -1,6 +1,5 @@
 // ============================================================================
-//  En-tête du CV (nom, titre, coordonnées, photo) — partagé par la feuille CV
-//  et la lettre de motivation, pour une candidature à l'identité visuelle unique.
+//  En-tête du CV (nom, titre, coordonnées, photo)
 // ============================================================================
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import type { ChampContact, CV, InfosPerso } from '../../types';
@@ -21,13 +20,9 @@ interface Props {
   cv: CV;
   /** Si présent : édition directe sur la feuille */
   modifier?: (modif: (cv: CV) => void) => void;
-  /** La lettre n'affiche pas la photo */
-  sansPhoto?: boolean;
-  /** Coordonnées sans la date de naissance (lettre) */
-  sansNaissance?: boolean;
 }
 
-export function EnteteCv({ cv, modifier, sansPhoto, sansNaissance }: Props) {
+export function EnteteCv({ cv, modifier }: Props) {
   const edition = !!modifier;
   const p = cv.donnees.infosPerso;
   const modele = definitionTemplate(cv.templateId);
@@ -38,11 +33,10 @@ export function EnteteCv({ cv, modifier, sansPhoto, sansNaissance }: Props) {
   };
 
   const visibles = COORDONNEES
-    .filter(([k]) => !(sansNaissance && k === 'dateNaissance'))
     // coordonnée masquée par l'utilisatrice : jamais affichée (ni imprimée), même en mode édition
     .filter(([k]) => !estMasque(cv, k as ChampContact))
     .filter(([k], i) => rempli(p[k] as string) || (edition && i < 4));
-  const photo = !sansPhoto && modele.photo && p.photo?.affichee ? p.photo : null;
+  const photo = modele.photo && p.photo?.affichee ? p.photo : null;
 
   return (
     <header className={`cv-header${photo ? ' avec-photo' : ''}`} data-section="entete">

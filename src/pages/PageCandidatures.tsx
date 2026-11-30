@@ -8,7 +8,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, BellRing, ExternalLink, Mail, Plus, Se
 import { useAppStore } from '../store/useAppStore';
 import { confirmer } from '../store/dialogues';
 import {
-  aRelancer, candidatureVide, DELAI_RELANCE, filtrerCandidatures, joursDepuis, lettreVierge, STATUTS, trierCandidatures,
+  adresseConnue, aRelancer, candidatureVide, DELAI_RELANCE, filtrerCandidatures, joursDepuis, lettreVierge, STATUTS, trierCandidatures,
   type ColonneTri,
 } from '../lib/lettre';
 import type { Candidature, StatutCandidature } from '../types';
@@ -54,7 +54,7 @@ export function PageCandidatures() {
 
   const creerLettre = (c: Candidature) => {
     const cv = cvs.find(x => x.id === c.cvId) ?? cvs[0];
-    const l = lettreVierge(cv, { entreprise: c.entreprise, poste: c.poste });
+    const l = lettreVierge(cv, { entreprise: c.entreprise, poste: c.poste, ...adresseConnue(cv, useAppStore.getState().lettres, cvs) });
     ajouterLettre(l);
     modifierCandidature(c.id, x => { x.lettreId = l.id; });
     naviguer(`/lettre/${l.id}`);

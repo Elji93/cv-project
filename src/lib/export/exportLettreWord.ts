@@ -1,13 +1,12 @@
 // ============================================================================
 //  Export Word de la lettre de motivation : mêmes dimensions que l'aperçu
-//  (lettre.css) et même en-tête que le CV relié.
+//  (lettre.css) : coordonnées à gauche, entreprise et date à droite, texte justifié.
 // ============================================================================
 import { AlignmentType, Document, LineRuleType, Packer, Paragraph, TextRun } from 'docx';
 import { saveAs } from 'file-saver';
 import type { CV, LettreMotivation } from '../../types';
 import { nomComplet, policeWord } from '../cv';
-import { lieuDate, nomFichierLettre, paragraphes } from '../lettre';
-import { enteteWord } from './exportWord';
+import { lieuDate, lignesExpediteur, nomFichierLettre, paragraphes } from '../lettre';
 
 const twipsMm = (mm: number) => Math.round(mm * 56.7);
 const NOIR = '1A1A1A';
@@ -16,8 +15,7 @@ export async function construireLettreWord(cv: CV, l: LettreMotivation): Promise
   const police = policeWord(cv);
   const taille = Math.max(cv.style.taillePolice, 10.5);
   const ligne = { line: Math.round(taille * 1.38 * 20), lineRule: LineRuleType.EXACT };
-  const largeurTexte = 11906 - twipsMm(20) * 2;
-  const retraitDroite = largeurTexte - twipsMm(75); // bloc de 75 mm calé à droite
+  const retraitDroite = twipsMm(100); // destinataire, date et signature commencent au même endroit
   const T = (text: string, bold = false) => new TextRun({ text, font: police, size: Math.round(taille * 2), bold });
   const para = (children: TextRun[], o: { apres?: number; avant?: number; align?: (typeof AlignmentType)[keyof typeof AlignmentType]; retrait?: number } = {}) =>
     new Paragraph({
@@ -27,10 +25,12 @@ export async function construireLettreWord(cv: CV, l: LettreMotivation): Promise
       children,
     });
 
-  const corps: Paragraph[] = [...await enteteWord(cv, { sansNaissance: true, apresMm: 9 })];
+  const corps: Paragraph[] = [];
+  const exp = lignesExpediteur(cv, l);
+  exp.forEach((x, i) => corps.push(para([T(x)], { apres: i === exp.length - 1 ? twipsMm(8) : 0 })));
   const dest = l.destinataire.replace(/\r/g, '').split('\n').map(x => x.trim()).filter(Boolean);
-  dest.forEach((x, i) => corps.push(para([T(x)], { retrait: retraitDroite, apres: i === dest.length - 1 ? twipsMm(6) : 0 })));
-  corps.push(para([T(lieuDate(cv, l))], { align: AlignmentType.RIGHT, apres: twipsMm(7) }));
+  dest.forEach((x, i) => corps.push(para([T(x)], { retrait: retraitDroite, apres: i === dest.length - 1 ? twipsMm(8) : 0 })));
+  corps.push(para([T(lieuDate(cv, l))], { retrait: retraitDroite, apres: twipsMm(9) }));
   if (l.objet.trim()) corps.push(para([T(cv.langue === 'en' ? 'Subject: ' : 'Objet : ', true), T(l.objet.trim())], { apres: twipsMm(6) }));
   const texte = [l.appel.trim(), ...paragraphes(l.corps), ...paragraphes(l.politesse)].filter(Boolean);
   for (const x of texte) corps.push(para([T(x)], { align: AlignmentType.JUSTIFIED, apres: twipsMm(3.2) }));

@@ -89,7 +89,7 @@ export function trouverGouttiere(morceaux: Morceau[], largeurPage: number): numb
 
 /** Regroupe des morceaux en lignes (même hauteur), de haut en bas puis de gauche à droite */
 /** « R é g l e r », « ( d é b u t a n t ) », « 2 0 2 3 » : caractères isolés séparés par une seule espace */
-const LETTRES_ESPACEES = /^\S(?: \S)+$/;
+export const LETTRES_ESPACEES = /^\S(?: \S)+$/;
 
 function grouperEnLignes(morceaux: Morceau[], zone: LigneImportee['zone']): LigneImportee[] {
   const tries = [...morceaux].sort((a, b) => b.y - a.y || a.x - b.x);
@@ -433,15 +433,18 @@ export interface ContenuImporte {
   photo: Photo | null;
 }
 
-/** Lit un fichier PDF : lignes nettoyées dans l'ordre de lecture + photo de profil */
-export async function lirePdf(fichier: File): Promise<ContenuImporte> {
+/** Textes positionnés d'une page */
+export interface PagePdf { morceaux: Morceau[]; largeur: number }
+
+/** Ouvre un PDF et lit les textes positionnés et les liens de chaque page (CV et lettres) */
+export async function lirePagesPdf(fichier: File) {
   // pdf.js est chargé seulement quand on en a besoin (il est volumineux)
   const pdfjs = await import('pdfjs-dist');
   const { default: urlWorker } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
   pdfjs.GlobalWorkerOptions.workerSrc = urlWorker;
 
   const pdf = await pdfjs.getDocument({ data: new Uint8Array(await fichier.arrayBuffer()) }).promise;
-  const pages: LigneImportee[][] = [];
+  const pages: PagePdf[] = [];
   const liens: string[] = [];
   for (let n = 1; n <= pdf.numPages; n++) {
     const page = await pdf.getPage(n);
@@ -455,16 +458,22 @@ export async function lirePdf(fichier: File): Promise<ContenuImporte> {
     }
     // Lettres espacées sur toute une ligne : on retrouve les vrais espaces dans les caractères dessinés
     await respacerMorceaux(page, morceaux, pdfjs.OPS.showText);
-    pages.push(reconstruireLignes(morceaux, largeur));
+    pages.push({ morceaux, largeur });
     // Liens cliquables : l'adresse complète, même quand le texte affiché est raccourci
     try {
       for (const a of await page.getAnnotations()) if (a?.subtype === 'Link' && typeof a.url === 'string') liens.push(a.url);
     } catch { /* PDF sans annotations lisibles */ }
   }
-  const lignes = completerLiens(retirerEntetesEtPieds(pages)
+  return { pdf, pages, liens, ops: pdfjs.OPS as unknown as Record<string, number> };
+}
+
+/** Lit un fichier PDF : lignes nettoyées dans l'ordre de lecture + photo de profil */
+export async function lirePdf(fichier: File): Promise<ContenuImporte> {
+  const { pdf, pages, liens, ops } = await lirePagesPdf(fichier);
+  const lignes = completerLiens(retirerEntetesEtPieds(pages.map(p => reconstruireLignes(p.morceaux, p.largeur)))
     .map(l => ({ ...l, texte: nettoyerLigne(l.texte) }))
     .filter(l => !ligneVide(l.texte)), liens);
   if (lignes.reduce((n, l) => n + l.texte.length, 0) < 60) throw new PdfImageErreur();
-  const photo = await extrairePhotoPdf(pdf, pdfjs.OPS as unknown as Record<string, number>);
+  const photo = await extrairePhotoPdf(pdf, ops);
   return { lignes, photo };
 }
